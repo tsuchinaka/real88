@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline verification of dist/Real88.kext (no loading, no root required).
 
+Usage: python3 scripts/verify_bundle.py [bundle]
+
 Checks:
   * single Real88.kext bundle with core + nested Real88WiFiMenu/Real88Bluetooth plugins
   * Info.plist identities, versions, personalities, ABI allowlist, no legacy/ble-adv deps
@@ -221,12 +223,12 @@ def main():
         print("PASS: codesign --verify --deep --strict")
 
     # ---- removed legacy/AirDrop surface
-    for gone in ["ble-adv", "wifi/src/compat/IOKit", "wifi/src/kext/AirportRTW88.cpp",
-                 "wifi/src/kext/AirportRTW88AWDL.cpp", "wifi/src/kext/RTW88AWDLManager.cpp",
-                 "wifi/Real88WiFi.plist"]:
+    for gone in ["ble-adv", "src/compat/IOKit", "src/core/AirportRTW88.cpp",
+                 "src/core/AirportRTW88AWDL.cpp", "src/core/RTW88AWDLManager.cpp",
+                 "src/Real88WiFi.plist"]:
         if (ROOT / gone).exists():
             fail(f"legacy path still present: {gone}")
-    stubs = (ROOT / "kext/native/abi/tahoe/iface_stubs.inc").read_text()
+    stubs = (ROOT / "src/native/abi/tahoe/iface_stubs.inc").read_text()
     decls = len(re.findall(r"override;\s*// slot", stubs))
     defs = len(re.findall(r"^IOReturn Real88WiFiMenuIf::", stubs, re.M))
     if decls < 190 or defs < 150:

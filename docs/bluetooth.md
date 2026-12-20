@@ -1,6 +1,6 @@
 # Real88 Bluetooth firmware loader
 
-USB firmware loader for Realtek Bluetooth controllers (RTL8822CE 0BDA:B00C and the other PIDs listed in kext/bluetooth/Info.plist). Built as the nested plugin Real88.kext/Contents/PlugIns/Real88Bluetooth.kext by kext/build.py.
+USB firmware loader for Realtek Bluetooth controllers (RTL8822CE 0BDA:B00C and the other PIDs listed in src/bluetooth/Info.plist). Built as the nested plugin Real88.kext/Contents/PlugIns/Real88Bluetooth.kext by scripts/build.py.
 
 Role: boot-time radio reset for warm reboots, parse and download the embedded Realtek firmware (FwRtl.cpp firmware table, rtl8822cu_fw.bin), probe LE capabilities, and release the USB device/interface to macOS native Bluetooth stack (bluetoothd + Apple USB HCI transport). Pairing, audio, and HID are handled by macOS; Lilu.kext and BlueToolFixup.kext remain required external OpenCore dependencies.
 
@@ -21,8 +21,9 @@ Wi-Fi/Bluetooth hardware coexistence is enabled by default in the Real88 Wi-Fi c
 
 ### Layout
 
-- RealtekBluetoothFirmware/ - BtRtl, USBDeviceController, RtlBluetoothOps, Real88BluetoothBoot, FwRtl sources.
-- scripts/generate_fw_data.py - regenerates FwRtl.cpp from fw/.
-- tests/test_bt_frag_seq.cpp - fragment sequence host test (under repository root tests/).
+- `src/bluetooth/` — BtRtl, USBDeviceController, RtlBluetoothOps, Real88BluetoothBoot, and FwRtl sources plus `Info.plist`.
+- `firmware/bluetooth/fw/` — source Realtek Bluetooth firmware binaries.
+- `scripts/generate_fw_data.py` — regenerates `src/bluetooth/FwRtl.cpp` from the firmware directory.
+- `tests/test_bt_frag_seq.cpp` — fragment-sequence host test.
 
 The BLE extended-advertising companion (ble-adv/, Real88BLE.kext) was removed; AirDrop is not supported. The old standalone Real88BT.kext build and Makefile were replaced by the unified Real88.kext plugin.

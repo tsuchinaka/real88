@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HDR = ROOT / "kext" / "shared" / "Real88CoreApi.h"
+HDR = ROOT / "src" / "shared" / "Real88CoreApi.h"
 STRUCTS = [
     "real88_fe_callbacks", "real88_bss_info", "real88_join_params",
     "real88_status", "real88_link_info", "real88_rate_info", "real88_chan",

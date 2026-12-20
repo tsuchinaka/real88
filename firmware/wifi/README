@@ -1,0 +1,18 @@
+# Wi-Fi firmware blobs
+
+Vendored Realtek rtw88 firmware binaries used by the Real88 core.
+
+During a build, `scripts/gen_fw_blobs.py` compresses these files and generates
+`src/compat/fw_blobs.c`, which is compiled into the Wi-Fi core and loaded by
+`rtw_firmware.c`. Do not edit the generated C file manually.
+
+Source: linux-firmware, `rtw88/` directory.
+
+Supported files:
+
+- `rtw8822c_fw.bin` — RTL8822CE / RTL8822CU (used by Real88)
+- `rtw8822b_fw.bin` — RTL8822BE / RTL8822BU
+- `rtw8821c_fw.bin` — RTL8821CE / RTL8821CU
+- `rtw8812a_fw.bin` — RTL8812AE / RTL8812AU
+- `rtw8814a_fw.bin` — RTL8814AE / RTL8814AU
+- `rtw8821a_fw.bin` — RTL8821AU

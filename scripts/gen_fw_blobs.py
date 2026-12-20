@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# gen_fw_blobs.py — generate fw_blobs.c from firmware/*.bin
-# Usage: python3 gen_fw_blobs.py <fw_dir> <output.c>
+# gen_fw_blobs.py — generate src/compat/fw_blobs.c from firmware/wifi/*.bin
+# Usage: python3 scripts/gen_fw_blobs.py <fw_dir> <output.c>
 
 import sys, os, zlib
 

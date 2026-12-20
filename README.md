@@ -1,68 +1,142 @@
 # Real88
 
-Unified macOS **Tahoe 26.7+** driver for the Realtek **RTL8822CE** combo card (PCIe Wi-Fi 10EC:C822 + USB Bluetooth 0BDA:B00C), shipped as a single kernel extension bundle: **Real88.kext**.
+Unified macOS **Tahoe 26.7+** driver for the Realtek **RTL8822CE** combo card
+(PCIe Wi-Fi `10EC:C822` + USB Bluetooth `0BDA:B00C`), distributed as one
+ad-hoc signed kernel extension bundle: **`Real88.kext`**.
 
-Real88 provides native macOS Wi-Fi and Bluetooth support with no helper app or custom popup:
+Real88 is a native OpenCore kext with no helper application or menu-bar
+utility. Wi-Fi uses the system Wi-Fi menu and System Settings through
+IO80211Family/Skywalk; Bluetooth firmware loading and boot-time radio reset are
+handled by the nested Bluetooth plugin, after which macOS provides pairing,
+audio, and HID support. Wi-Fi/Bluetooth coexistence is enabled by default.
 
-- **Wi-Fi:** native IO80211Controller / IO80211InfraProtocol over Skywalk/WCL. Use the built-in **macOS Wi-Fi menu and System Settings**. The core also keeps a legacy Ethernet fallback (rtw88ctl) for unsupported ABI builds or debugging.
-- **Bluetooth:** USB firmware loader plus early boot and shutdown/restart ACPI radio resets for deterministic warm reboots. After firmware loading, macOS own Bluetooth stack handles pairing, audio, and HID through **System Settings > Bluetooth**. Lilu.kext and BlueToolFixup.kext stay external OpenCore kexts.
-- **Wi-Fi/Bluetooth coexistence:** enabled by default. This is required for Bluetooth Classic discovery and pairing on the combo radio.
-- **Scope:** Wi-Fi STA and ordinary Bluetooth only. AirDrop, AWDL, and the old BLE extended-advertising companion are removed and unsupported.
+## Features
 
-> **Tested configuration:** HP 240 G8 (Intel Core i3-1115G4) with RTL8822CE, running macOS Tahoe 26.7.3 (25G342), OpenCore with Lilu 1.7.2 and BlueToolFixup 2.8.1. Other hardware, firmware revisions, and macOS builds are untested.
+- **Native Wi-Fi front end** — IO80211Controller and IO80211InfraProtocol over
+  Skywalk/WCL. Scan, WPA2 join, DHCP, and normal data traffic work through the
+  stock macOS Wi-Fi interface. An Ethernet fallback (`rtw88ctl`) remains
+  available for debugging and unsupported ABI builds.
+- **Bluetooth firmware loader** — parses and downloads the embedded Realtek
+  firmware over USB, probes LE capabilities, and releases the controller to
+  `bluetoothd`.
+- **Warm-reboot recovery** — `Real88BluetoothBoot` resets the Bluetooth radio
+  through the machine ACPI method early in boot and before restart/power-off,
+  preventing the RTL8822CE USB function from wedging across warm reboots.
+- **Wi-Fi/Bluetooth coexistence** — hardware coexistence is active by default,
+  which is required for Bluetooth Classic discovery and pairing.
+- **Reconnect hardening** — failed authentication/association attempts report
+  failure immediately to the native front end, and AP deauth/disassoc performs
+  full key, BlockAck, and station teardown.
+- **Scope** — Wi-Fi station mode and ordinary Bluetooth only. Wi-Fi AP/monitor
+  mode, AirDrop, AWDL, and BLE extended-advertising companions are not
+  supported.
 
-## Prebuilt kext
+## Compatibility
 
-A ready-to-use ad-hoc signed bundle is included in the repository at dist/Real88.kext.
+| Item | Requirement |
+| --- | --- |
+| macOS | Tahoe **26.7+** (OpenCore `MinKernel 25.6.0`, `MaxKernel 25.99.99`) |
+| Architecture | x86_64 |
+| Wi-Fi | RTL8822CE, PCI `10EC:C822` |
+| Bluetooth | Realtek USB, `0BDA:B00C` |
+| OpenCore | Kernel injection; ad-hoc signed bundle (not Developer ID signed) |
+| External kexts | [Lilu](https://github.com/acidanthera/Lilu) 1.7.2+ and a macOS 26-compatible BlueToolFixup |
+| Build tools | Xcode Command Line Tools, Python 3, Acidanthera MacKernelSDK |
+
+> **Tested configuration:** HP 240 G8 (Intel Core i3-1115G4) with RTL8822CE,
+> macOS Tahoe 26.7.3 (25G342), OpenCore with Lilu 1.7.2 and BlueToolFixup
+> 2.8.1. Other hardware, firmware revisions, and macOS builds are untested.
+
+## Prebuilt bundle
+
+A ready-to-use, ad-hoc signed bundle is committed at `dist/Real88.kext`.
 
 | Component | Binary | Size | SHA-256 |
 | --- | --- | ---: | --- |
-| Core | Contents/MacOS/Real88 | 1,942,720 B | 42170e0bb9c899ecd4fe24fd0620964a74fe775b7f2522c578698e306468f93a |
-| Wi-Fi front end | Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu | 175,728 B | 7367ad0c96f26fdc0bf63e63c1cfad7d2b80ac764877f2cdc948caf3cab4cae4 |
-| Bluetooth | Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth | 1,053,120 B | 5509df300ef38d1d2b4714b82099a663a1730e4791e34fd8984e8da0f57c5fef |
+| Core | `Contents/MacOS/Real88` | 1,942,720 B | `42170e0bb9c899ecd4fe24fd0620964a74fe775b7f2522c578698e306468f93a` |
+| Wi-Fi front end | `Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu` | 175,728 B | `7367ad0c96f26fdc0bf63e63c1cfad7d2b80ac764877f2cdc948caf3cab4cae4` |
+| Bluetooth | `Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth` | 1,053,120 B | `5509df300ef38d1d2b4714b82099a663a1730e4791e34fd8984e8da0f57c5fef` |
 
-The bundle targets x86_64 and macOS Tahoe 26.7+ (OpenCore kernel range 25.6.0-25.99.99). It is ad-hoc signed for OpenCore kext injection; it is not Developer ID signed for installation into /System/Library/Extensions.
+The bundle targets x86_64 and macOS Tahoe 26.7+ and is ad-hoc signed for
+OpenCore injection. It is not Developer ID signed for installation into
+`/System/Library/Extensions`.
 
 ## Installation
 
-1. Copy dist/Real88.kext to EFI/OC/Kexts/Real88.kext.
-2. Add a Kernel > Add entry for the core and one for each nested plugin, in order:
-   - Real88.kext
-   - Real88.kext/Contents/PlugIns/Real88WiFiMenu.kext
-   - Real88.kext/Contents/PlugIns/Real88Bluetooth.kext
+1. Back up the EFI partition and keep an alternate boot option available.
+2. Copy `dist/Real88.kext` to `EFI/OC/Kexts/Real88.kext`.
+3. Add three `Kernel > Add` entries, in this order: the core bundle and both
+   nested plugins (`Real88WiFiMenu.kext`, `Real88Bluetooth.kext`). Keep Lilu
+   and BlueToolFixup enabled before them.
+4. Add the required NVRAM keys under `7C436110-AB2A-4BBB-A880-FE41995C9F82`
+   and list them in `NVRAM > Delete` so OpenCore refreshes them each boot:
+   - `bluetoothExternalDongleFailed` = Data `00`
+   - `bluetoothInternalControllerInfo` = Data `0000000000000000000000000000`
+     (14 bytes)
+5. Disable legacy Real88/rtw88 entries and any other Wi-Fi/Bluetooth injectors
+   for the same devices, then reboot.
 
-   Keep Lilu.kext and a macOS 26-compatible BlueToolFixup.kext enabled before Real88. Use MinKernel 25.6.0, MaxKernel 25.99.99, Arch x86_64.
-3. Add these NVRAM keys under 7C436110-AB2A-4BBB-A880-FE41995C9F82 (and list them in NVRAM > Delete so OpenCore overwrites them every boot):
-   - bluetoothExternalDongleFailed = Data 00
-   - bluetoothInternalControllerInfo = Data 0000000000000000000000000000 (14 zero bytes)
-4. Disable old Real88/rtw88/Real88BT/Real88WiFi/Real88BLE entries and any other Wi-Fi/Bluetooth injectors for the same devices.
-5. Reboot. No Real88 coexistence boot argument is required.
+Step-by-step OpenCore entries, boot-argument reference, verification, and
+rollback are in [docs/INSTALL.md](docs/INSTALL.md).
 
-Full OpenCore setup, boot-argument reference, verification commands, troubleshooting, and rollback are in [kext/INSTALL.md](kext/INSTALL.md). Technical design notes, tested behavior, and known limitations are in [NOTES.md](NOTES.md).
+## Building from source
 
-## Repository layout
+```sh
+git clone https://github.com/tsuchinaka/real88.git
+cd real88
+git clone https://github.com/acidanthera/MacKernelSDK.git MacKernelSDK
+make          # build and ad-hoc sign dist/Real88.kext
+make test     # build + bundle/import/ABI verification + host tests
+make clean    # remove temporary build/ artifacts
+```
+
+`make` runs `scripts/build.py`. The Linux rtw88 source is vendored under
+`vendor/rtw88/`, and Realtek firmware blobs are vendored under `firmware/`.
+The generated firmware table `src/compat/fw_blobs.c` is ignored by Git and
+recreated during the build when needed.
+
+### Repository layout
+
+```text
+Real88/
+├── dist/Real88.kext/          Prebuilt signed bundle for OpenCore
+├── docs/                      Installation and component documentation
+├── firmware/
+│   ├── wifi/                  Wi-Fi firmware blobs (rtw88)
+│   └── bluetooth/fw/          Bluetooth source firmware blobs
+├── licenses/                  Third-party license texts
+├── scripts/                   Build, verification, firmware generation
+├── src/
+│   ├── core/                  Wi-Fi kext class, 802.11 state machine, user client
+│   ├── compat/                Linux rtw88 and IOKit compatibility shims
+│   ├── native/                Tahoe IO80211/Skywalk Wi-Fi front end and ABI headers
+│   ├── bluetooth/             Bluetooth firmware loader and boot radio reset
+│   ├── shared/                Real88CoreApi.h shared C ABI
+│   ├── Info.plist             Core bundle metadata
+│   └── kmod_info.c            Kernel module metadata
+├── tests/                     Host tests
+├── tools/                     Diagnostics, EFI staging helper, rtw88ctl source
+├── vendor/rtw88/              Vendored Linux rtw88 driver source
+├── Makefile
+├── LICENSE
+├── NOTES.md                   Technical design and test notes
+├── README.md
+└── THIRD_PARTY_NOTICES.md
+```
 
 | Path | Purpose |
 | --- | --- |
-| dist/Real88.kext/ | Prebuilt unified bundle ready for EFI/OC/Kexts |
-| kext/ | Unified build script, Info.plists, shared core API, native Tahoe Wi-Fi front end, ABI headers, bundle verifier, installation guide |
-| kext/native/ | Native IO80211/Skywalk Wi-Fi menu front end and ABI-gated headers |
-| wifi/ | Shared rtw88-based macOS Wi-Fi core, compatibility shims, embedded firmware blobs, rtw88ctl |
-| rtw88-stable/ | Vendored Linux rtw88 driver source used by the build |
-| bluetooth/ | Realtek USB Bluetooth firmware loader, boot reset service, firmware table |
-| tests/ | Host tests for core API layout and Bluetooth firmware fragment sequencing |
-| tools/ | real88_diag.py live diagnostics and install_to_efi.py OpenCore staging helper |
-
-## Build from source
-
-Requirements: macOS with Xcode Command Line Tools, plus Acidanthera MacKernelSDK:
-
-    git clone https://github.com/acidanthera/MacKernelSDK.git wifi/MacKernelSDK
-    make            # builds and ad-hoc signs dist/Real88.kext
-    make test       # build + bundle/import/ABI verification + host tests
-    make clean
-
-rtw88-stable/ and the Realtek firmware blobs are vendored in the repository.
+| `src/core/` | PCIe IOKit driver and Wi-Fi 802.11 state machine |
+| `src/compat/` | Linux rtw88 compatibility layer and firmware blob loader |
+| `src/native/` | Native macOS Wi-Fi menu/interface plugin source and ABI definitions |
+| `src/bluetooth/` | Bluetooth firmware loader, USB transport, and `Real88BluetoothBoot` |
+| `src/shared/` | Plain-C core/plugin API shared between Wi-Fi plugins |
+| `vendor/rtw88/` | GPL-2.0 Linux rtw88 source compiled into the core |
+| `firmware/` | Vendored Realtek firmware inputs |
+| `scripts/` | `build.py`, `verify_bundle.py`, and firmware generation scripts |
+| `tools/` | `real88_diag.py`, `install_to_efi.py`, and `rtw88ctl` source |
+| `tests/` | Standalone host tests run by `make test` |
+| `docs/` | [Installation guide](docs/INSTALL.md), [Wi-Fi core notes](docs/wifi-core.md), [Bluetooth notes](docs/bluetooth.md) |
 
 ## Boot arguments
 
@@ -70,29 +144,57 @@ All defaults are automatic; no coexistence flag is needed.
 
 | Boot argument | Effect |
 | --- | --- |
-| -real88coex | Legacy no-op. Hardware Wi-Fi/BT coexistence is active by default. |
-| -real88wifionly | Force the old Wi-Fi-only coexistence workaround (debug/BT-disabled setups only; breaks Bluetooth Classic discovery). |
-| -real88eth | Force the legacy Ethernet fallback front end instead of the native Wi-Fi panel. |
-| -real88wifimenu=0 | Disable the native Wi-Fi plugin; core falls back to Ethernet. |
-| -real88btoff | Disable the Bluetooth firmware loader and boot radio reset. |
-| -real88btresetoff | Keep the Bluetooth loader but skip the early boot ACPI radio reset (debug only). |
+| `-real88coex` | Legacy no-op. Hardware coexistence is active by default. |
+| `-real88wifionly` | Force Wi-Fi-only coexistence (debug/BT-disabled setups only; breaks Bluetooth Classic discovery). |
+| `-real88eth` | Force the legacy Ethernet fallback front end. |
+| `-real88wifimenu=0` | Disable the native Wi-Fi plugin; the core falls back to Ethernet. |
+| `-real88wifimenuif=0` | Native controller bring-up without creating a Wi-Fi interface. |
+| `-real88btoff` | Disable the Bluetooth firmware loader and boot radio reset. |
+| `-real88btresetoff` | Keep the Bluetooth loader but skip the boot ACPI radio reset (debug only). |
+| `real88wificand=0`, `real88wifilqm=0`, `real88wclready=1` | Native front-end debug switches. |
 
-Additional native front-end debug switches are documented in [kext/INSTALL.md](kext/INSTALL.md).
-
-## Current status
-
-- Native Wi-Fi panel, scan/join, DHCP, and internet access verified live on macOS Tahoe 26.7.3.
-- Warm reboot verified with Real88BT boot radio reset + firmware v55650 c11110 loaded, controller On (THIRD_PARTY_DONGLE), and Bluetooth Classic pairing with a JBL Grip speaker (A2DP streaming active) while Wi-Fi stays connected.
-- Bluetooth firmware is loaded on every boot and is volatile; nothing is written to card flash or NVRAM by Real88.
+Additional diagnostics and debug switches are documented in
+[docs/INSTALL.md](docs/INSTALL.md).
 
 ## Diagnostics
 
-    kmutil showloaded | grep -iE 'Real88|BlueToolFixup|Lilu'
-    ioreg -d 1 -l -w0 | grep Real88BT
-    python3 tools/real88_diag.py
-    system_profiler SPAirPortDataType
-    system_profiler SPBluetoothDataType
+```sh
+kmutil showloaded | grep -iE 'Real88|BlueToolFixup|Lilu'
+ioreg -r -d 1 -l -w0 | grep Real88BT
+ioreg -r -c RTW88PCIDevice -l -w0 | grep Real88FrontEnd
+python3 tools/real88_diag.py
+system_profiler SPAirPortDataType
+system_profiler SPBluetoothDataType
+```
 
-## Credits and licensing
+Expected healthy state includes `Real88FrontEnd = native`,
+`Real88BTState = ready`, and `Real88BTReady = Yes` with a Wi-Fi interface
+visible in System Settings.
 
-Real88 is an independent project, not an official release or continuation of AirPort_RTW88, Feixiao, RealtekBluetoothFirmware, WTLWireless, or itlmt7925Native. Root integration code, Bluetooth, and the native front end are provided under the GNU GPL v3.0 where applicable; native front-end files also adapt ISC-licensed WTLWireless and BSD-3-Clause-Clear itlmt7925Native code with notices preserved. Linux rtw88 is GPL-2.0. See [LICENSE](LICENSE), [wifi/LICENSE](wifi/LICENSE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Status and limitations
+
+- Native Wi-Fi panel, scanning, WPA2 join, DHCP, and internet access verified
+  live on macOS Tahoe 26.7.3.
+- Warm reboot verified with the Bluetooth boot radio reset and firmware
+  `v55650 c11110` loaded; Bluetooth Classic pairing and A2DP audio were
+  validated alongside an active Wi-Fi link.
+- Bluetooth firmware is loaded on every boot and is volatile; Real88 does not
+  write to card flash or NVRAM.
+- Only the tested HP 240 G8 / RTL8822CE configuration is validated. Other
+  hardware and firmware revisions are untested.
+- Driver reconnect handling covers authentication/association failures and AP
+  deauth/disassoc. Silent AP disappearance without a deauth frame is left to
+  the macOS network stack.
+
+## License and credits
+
+Real88 is an independent project and is not an official release, continuation,
+or successor of AirPort_RTW88, Feixiao, RealtekBluetoothFirmware, WTLWireless,
+or itlmt7925Native.
+
+Root integration code, the Bluetooth loader, and the native front end are
+provided under the GNU GPL v3.0 where applicable. Native front-end files also
+adapt ISC-licensed WTLWireless and BSD-3-Clause-Clear itlmt7925Native code with
+notices preserved. Linux rtw88 is GPL-2.0. See [LICENSE](LICENSE),
+[licenses/wifi-LICENSE.txt](licenses/wifi-LICENSE.txt), and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.

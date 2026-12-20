@@ -11,7 +11,7 @@ generated trace helper names.
 - Runtime `Real88WiFiMenu::probe()` checks `version` for an allowlisted xnu tag and
   verifies every guarded class size via `OSMetaClass::getClassSize()`; on any mismatch
   the plugin declines and the core keeps its Ethernet fallback.
-- The allowlist lives in `kext/native/Info.plist` under `Real88NativeAbi.Builds`.
+- The allowlist lives in `src/native/Info.plist` under `Real88NativeAbi.Builds`.
 - If a future macOS update changes these classes, update the allowlist (and headers)
   only from the new build's own kernel collection; never force-load on an unverified
   build.

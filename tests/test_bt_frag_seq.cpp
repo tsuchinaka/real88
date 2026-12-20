@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cstdint>
 #include <iostream>
-#include "../bluetooth/RealtekBluetoothFirmware/RtlFragSeq.hpp"
+#include "../src/bluetooth/RtlFragSeq.hpp"
 
 int main() {
     uint8_t frag = 0;

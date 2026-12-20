@@ -10,7 +10,7 @@ A ready-to-use ad-hoc signed bundle is included at `dist/Real88.kext`. To rebuil
 
 ```sh
 cd Real88
-git clone https://github.com/acidanthera/MacKernelSDK.git wifi/MacKernelSDK
+git clone https://github.com/acidanthera/MacKernelSDK.git MacKernelSDK
 make            # produces dist/Real88.kext (ad-hoc signed)
 make test       # offline bundle/ABI/import verification + host tests
 ```

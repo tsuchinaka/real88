@@ -57,7 +57,7 @@ The previous default forced rtw88 wifi_only mode (clearing efuse.btcoex), which 
 
 ### Native Wi-Fi front end and ABI safety
 
-- Real88WiFiMenu.kext subclasses private IO80211Family/IOSkywalkFamily classes. The ABI headers under kext/native/abi/tahoe are generated for the Tahoe 26.7 layout shared by builds 25G241, 25G332, 25G342, and 25G416.
+- Real88WiFiMenu.kext subclasses private IO80211Family/IOSkywalkFamily classes. The ABI headers under src/native/abi/tahoe are generated for the Tahoe 26.7 layout shared by builds 25G241, 25G332, 25G342, and 25G416.
 - At probe time the plugin checks the kernel xnu tag and every guarded class size. On an unknown build it declines cleanly and the core falls back to an Ethernet interface controlled by rtw88ctl.
 - Legacy Ventura/AirportRTW88, Real88Connect, and AWDL code were removed.
 

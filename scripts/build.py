@@ -7,8 +7,8 @@ Output:
     Contents/PlugIns/Real88Bluetooth.kext           USB firmware loader
 
 Nothing is loaded or installed. Run from the Real88 repository root:
-  python3 kext/build.py            # build + ad-hoc sign
-  python3 kext/build.py --unsigned # build without codesign
+  python3 scripts/build.py            # build + ad-hoc sign
+  python3 scripts/build.py --unsigned # build without codesign
 """
 import argparse
 import concurrent.futures
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-KEXT = ROOT / "kext"
+SRC = ROOT / "src"
 BUILD = ROOT / "build" / "unified"
 DIST = ROOT / "dist"
 VERSION = "1.0.0"
@@ -79,16 +79,16 @@ def main():
     cxx = xcrun("--find", "clang++")
     res_dir = Path(subprocess.check_output([cc, "-print-resource-dir"], text=True).strip())
     sdk_kernel = Path(sdk) / "System/Library/Frameworks/Kernel.framework/Headers"
-    mksdk = ROOT / "wifi" / "MacKernelSDK"
+    mksdk = ROOT / "MacKernelSDK"
     if not mksdk.exists():
-        sys.exit("missing wifi/MacKernelSDK; run: git clone https://github.com/acidanthera/MacKernelSDK.git wifi/MacKernelSDK")
-    linux_src = ROOT / "rtw88-stable" / "drivers" / "net" / "wireless" / "realtek" / "rtw88"
+        sys.exit("missing MacKernelSDK; run: git clone https://github.com/acidanthera/MacKernelSDK.git MacKernelSDK")
+    linux_src = ROOT / "vendor" / "rtw88"
     if not linux_src.exists():
-        sys.exit("missing rtw88-stable/drivers/net/wireless/realtek/rtw88")
-    fw_blobs = ROOT / "wifi" / "src" / "compat" / "fw_blobs.c"
+        sys.exit("missing vendor/rtw88")
+    fw_blobs = SRC / "compat" / "fw_blobs.c"
     if not fw_blobs.exists():
-        run(["python3", ROOT / "wifi" / "scripts" / "gen_fw_blobs.py",
-             ROOT / "wifi" / "firmware", fw_blobs])
+        run(["python3", ROOT / "scripts" / "gen_fw_blobs.py",
+             ROOT / "firmware" / "wifi", fw_blobs])
 
     if BUILD.exists() and not args.keep:
         shutil.rmtree(BUILD)
@@ -104,9 +104,9 @@ def main():
         "-mkernel", "-MMD", "-MP", "-arch", "x86_64", "-mmacosx-version-min=10.14",
         "-isysroot", sdk, "-I", mksdk / "Headers", "-I", sdk_kernel,
     ]
-    compat = ROOT / "wifi" / "src" / "compat"
-    kext_src = ROOT / "wifi" / "src" / "kext"
-    compat_flags = ["-I", compat, "-I", compat / "linux", "-I", kext_src, "-I", KEXT / "shared"]
+    compat = SRC / "compat"
+    core_src = SRC / "core"
+    compat_flags = ["-I", compat, "-I", compat / "linux", "-I", core_src, "-I", SRC / "shared"]
     driver_uses = ["main.c", "mac.c", "phy.c", "fw.c", "tx.c", "rx.c", "sec.c", "efuse.c",
                    "coex.c", "ps.c", "regd.c", "bf.c", "sar.c", "util.c", "pci.c", "mac80211.c",
                    "rtw8822b.c", "rtw8822b_table.c", "rtw8822be.c", "rtw8822c.c",
@@ -147,7 +147,7 @@ def main():
     for f in ["rtw88_thread_call.c", "rtw88_pci_helpers.c"]:
         pass
     for f in ["RTW88PCIDevice.cpp", "RTW88UserClient.cpp", "RTW88IEEE80211.cpp"]:
-        cjob(kext_src / f, BUILD / "core/kext" / (Path(f).stem + ".o"), core_cxxflags, cxx)
+        cjob(core_src / f, BUILD / "core/kext" / (Path(f).stem + ".o"), core_cxxflags, cxx)
     compile_many(jobs, workers)
 
     # kmod templates for the three parts
@@ -156,19 +156,19 @@ def main():
         obj = BUILD / "kmod" / f"kmod_{part}.o"
         kmod_objs[part] = obj
         run([cc, *kgext_flags, "-std=gnu11", f"-DKEXT_ID={ident}",
-             f'-DKEXT_VERSION="{VERSION}"', "-c", KEXT / "kmod_info.c", "-o", obj])
+             f'-DKEXT_VERSION="{VERSION}"', "-c", SRC / "kmod_info.c", "-o", obj])
 
     parts = BUILD / "parts"
     for name in ["Real88", "Real88WiFiMenu", "Real88Bluetooth"]:
         d = parts / f"{name}.kext" / "Contents" / "MacOS"
         d.mkdir(parents=True, exist_ok=True)
 
-    # core link (same recipe as wifi/Makefile rtw88.kext)
+    # core kext link
     core_bin = parts / "Real88.kext/Contents/MacOS/Real88"
     run([cxx, "-arch", "x86_64", "-static", "-nostdlib", "-Xlinker", "-kext",
          mksdk / "Library/x86_64/libkmod.a", "-F", Path(sdk) / "System/Library/Frameworks",
          "-o", core_bin, *core_objs, kmod_objs["core"]])
-    shutil.copy2(KEXT / "Info.plist", parts / "Real88.kext/Contents/Info.plist")
+    shutil.copy2(SRC / "Info.plist", parts / "Real88.kext/Contents/Info.plist")
 
     # ---------------------------------------------------------------- native plugin
     print("=== native (Real88WiFiMenu)", flush=True)
@@ -178,7 +178,7 @@ def main():
         "-fno-use-cxa-atexit", "-fno-register-global-dtors-with-atexit", "-fapple-kext",
         "-std=gnu++17", "-DKERNEL", "-DKERNEL_PRIVATE", "-DDRIVER_PRIVATE", "-DAPPLE", "-DNeXT",
         "-isystem", res_dir / "include", "-I", sdk_kernel,
-        "-I", KEXT / "shared", "-I", KEXT / "native", "-I", KEXT / "native/abi/tahoe",
+        "-I", SRC / "shared", "-I", SRC / "native", "-I", SRC / "native/abi/tahoe",
         "-O2", "-g0", "-Wall", "-Wno-unused-parameter", "-Wno-deprecated-declarations",
         "-Wno-inconsistent-missing-override",
     ]
@@ -188,23 +188,23 @@ def main():
     for f in native_srcs:
         obj = BUILD / "native" / (Path(f).stem + ".o")
         native_objs.append(obj)
-        njobs.append((Path(f).stem, [cxx, *native_cxxflags, "-c", KEXT / "native" / f, "-o", obj]))
+        njobs.append((Path(f).stem, [cxx, *native_cxxflags, "-c", SRC / "native" / f, "-o", obj]))
     compile_many(njobs, workers)
     native_bin = parts / "Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu"
     run([cxx, "-arch", "x86_64", "-mmacosx-version-min=10.15", "-nostdlib", "-Xlinker", "-kext",
          "-Xlinker", "-export_dynamic", *native_objs, kmod_objs["native"],
          "-L", Path(sdk) / "usr/lib", "-lkmodc++", "-lkmod",
          res_dir / "lib/darwin/libclang_rt.cc_kext.a", "-o", native_bin])
-    shutil.copy2(KEXT / "native/Info.plist", parts / "Real88WiFiMenu.kext/Contents/Info.plist")
+    shutil.copy2(SRC / "native/Info.plist", parts / "Real88WiFiMenu.kext/Contents/Info.plist")
 
     # ---------------------------------------------------------------- bluetooth plugin
     print("=== bluetooth (Real88Bluetooth)", flush=True)
-    bt_src = ROOT / "bluetooth" / "RealtekBluetoothFirmware"
+    bt_src = SRC / "bluetooth"
     bt_cxxflags = [
         "-arch", "x86_64", "-isysroot", sdk, "-mmacosx-version-min=12.0", "-mkernel",
         "-DKERNEL", "-DKERNEL_PRIVATE", "-DDRIVER_PRIVATE", "-DAPPLE", "-DNeXT",
         "-I", Path(sdk) / "System/Library/Frameworks/Kernel.framework/Headers",
-        "-I", bt_src, "-I", KEXT / "shared",
+        "-I", bt_src, "-I", SRC / "shared",
         "-O2", "-Wall", "-Wno-unused-parameter", "-Wno-unused-variable",
         "-std=gnu++14", "-fno-exceptions", "-fno-rtti", "-fapple-kext",
     ]
@@ -221,7 +221,7 @@ def main():
     run([cxx, "-arch", "x86_64", "-isysroot", sdk, "-mmacosx-version-min=12.0", "-fapple-kext",
          "-Xlinker", "-kext", "-nostdlib", "-o", bt_bin, *bt_objs, kmod_objs["bt"],
          "-lkmodc++", "-lkmod", "-lcc_kext"])
-    shutil.copy2(KEXT / "bluetooth/Info.plist", parts / "Real88Bluetooth.kext/Contents/Info.plist")
+    shutil.copy2(SRC / "bluetooth/Info.plist", parts / "Real88Bluetooth.kext/Contents/Info.plist")
 
     # ---------------------------------------------------------------- bundle assembly
     print("=== bundle", flush=True)
@@ -230,7 +230,7 @@ def main():
         shutil.rmtree(out)
     (out / "Contents/PlugIns").mkdir(parents=True)
     (out / "Contents/MacOS").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(KEXT / "Info.plist", out / "Contents/Info.plist")
+    shutil.copy2(SRC / "Info.plist", out / "Contents/Info.plist")
     shutil.copy2(core_bin, out / "Contents/MacOS/Real88")
     shutil.copytree(parts / "Real88WiFiMenu.kext", out / "Contents/PlugIns/Real88WiFiMenu.kext")
     shutil.copytree(parts / "Real88Bluetooth.kext", out / "Contents/PlugIns/Real88Bluetooth.kext")
