@@ -1635,7 +1635,10 @@ void RTW88IEEE80211::deliverDataFrame(struct sk_buff *skb)
         }
 
         /* Check for EAPOL during handshake (never aggregated). */
-        if (ethertype == ETH_P_PAE && _state == RTW88_STATE_HANDSHAKING && !_externalSupplicant) {
+        bool linkUp = _state == RTW88_STATE_CONNECTED ||
+            (_state == RTW88_STATE_SCANNING && _scanReturnState == RTW88_STATE_CONNECTED);
+        if (ethertype == ETH_P_PAE && !_externalSupplicant &&
+            (_state == RTW88_STATE_HANDSHAKING || (linkUp && _wpa2))) {
             handleEAPOL(llc + 8, skb->len - payload_off - 8);
             kfree_skb(skb);
             return;
@@ -2938,7 +2941,13 @@ void RTW88IEEE80211::handleEAPOL(const uint8_t *data, uint32_t len)
     IOLog("rtw88: EAPOL key_info=0x%04x key_data_len=%u M1=%d M3=%d\n",
           key_info, key_data_len, is_m1, is_m3);
 
+    if (_state != RTW88_STATE_HANDSHAKING) {
+        handleEstablishedEAPOL(data, eapol_len, key_info, key_data_len);
+        return;
+    }
+
     if (is_m1) {
+        _m4Resends = 0;
         memcpy(_anonce, data + 17, 32);
         read_random(_snonce, 32);
         derivePTK(_pmk, _anonce, _snonce, _macAddr, _targetBSS.bssid, _ptk);
@@ -2983,6 +2992,7 @@ void RTW88IEEE80211::handleEAPOL(const uint8_t *data, uint32_t len)
         }
 
         memcpy(_replayCtr, data + 9, 8);
+        sendEAPOLKey(4, _replayCtr, false, false, true);
 
         if (!installKey(&_ptkConf, true, 0, WLAN_CIPHER_SUITE_CCMP,
                         _ptk + 32, 16))
@@ -2993,7 +3003,6 @@ void RTW88IEEE80211::handleEAPOL(const uint8_t *data, uint32_t len)
                                    gtk, gtk_len))
             return;
 
-        sendEAPOLKey(4, _replayCtr, false, false, true);
         _state = RTW88_STATE_CONNECTED;
         _timer->cancelTimeout();
         if (_parent)
@@ -3004,8 +3013,76 @@ void RTW88IEEE80211::handleEAPOL(const uint8_t *data, uint32_t len)
     }
 }
 
+/* Key frames that arrive once the link is up. The AP repeats M3 until it has
+ * M4 and drops the station (reason 15) if it never does; it also renews the
+ * group key periodically. Installed keys are never reinstalled from a
+ * retransmission (KRACK). */
+void RTW88IEEE80211::handleEstablishedEAPOL(const uint8_t *data, uint32_t eapol_len,
+                                            uint16_t key_info, uint16_t key_data_len)
+{
+    if (!_ptkConf || !(key_info & 0x0080))            /* must ask for a reply */
+        return;
+    if (!(key_info & 0x0100) || !(key_info & 0x0200)) {   /* MIC and Secure */
+        IOLog("rtw88: EAPOL ignored on established link (key_info=0x%04x)\n", key_info);
+        return;
+    }
+    if (!eapol_mic_ok(_ptk, data, eapol_len)) {
+        IOLog("rtw88: EAPOL MIC check failed on established link\n");
+        return;
+    }
+    if (memcmp(data + 9, _replayCtr, 8) <= 0) {
+        IOLog("rtw88: EAPOL replayed counter ignored\n");
+        return;
+    }
+
+    if (key_info & 0x0008) {                          /* pairwise: M3 again */
+        if (!(key_info & 0x0040) || memcmp(data + 17, _anonce, 32) != 0) {
+            IOLog("rtw88: unexpected pairwise EAPOL ignored\n");
+            return;
+        }
+        memcpy(_replayCtr, data + 9, 8);
+        /* The AP normally still expects a clear M4; every second answer is
+         * encrypted for APs that already switched to the new key. */
+        bool protect = (++_m4Resends & 1) == 0;
+        IOLog("rtw88: M3 repeated, sending M4 again (#%u, %s)\n",
+              _m4Resends, protect ? "encrypted" : "clear");
+        sendEAPOLKey(4, _replayCtr, false, false, true, protect);
+        return;
+    }
+
+    /* group key handshake, message 1 */
+    if (!(key_info & 0x1000) || key_data_len < 24 || key_data_len > 256 ||
+        (key_data_len & 7) || 99u + key_data_len > eapol_len) {
+        IOLog("rtw88: malformed group key message ignored\n");
+        return;
+    }
+    uint8_t unwrapped[256] = {};
+    uint16_t unwrapped_len = 0;
+    uint8_t gtk[32] = {};
+    uint8_t gtk_len = 0, gtk_idx = 0;
+    bool ok = aes_unwrap_128(_ptk + 16, data + 99, key_data_len, unwrapped, &unwrapped_len) &&
+              extract_gtk_from_kde(unwrapped, unwrapped_len, gtk, &gtk_len, &gtk_idx) && gtk_len;
+    if (ok) {
+        uint32_t cipher = (_targetBSS.group_cipher == WLAN_CIPHER_SUITE_TKIP) ?
+            WLAN_CIPHER_SUITE_TKIP : WLAN_CIPHER_SUITE_CCMP;
+        bool same = _gtkConf && _gtkConf->keyidx == (s8)gtk_idx &&
+                    _gtkConf->keylen == gtk_len && memcmp(_gtkConf->key, gtk, gtk_len) == 0;
+        if (!same)
+            ok = installKey(&_gtkConf, false, gtk_idx, cipher, gtk, gtk_len);
+    }
+    memset(unwrapped, 0, sizeof(unwrapped));
+    memset(gtk, 0, sizeof(gtk));
+    if (!ok) {
+        IOLog("rtw88: group key renewal failed\n");
+        return;
+    }
+    memcpy(_replayCtr, data + 9, 8);
+    IOLog("rtw88: group key renewed idx=%u\n", gtk_idx);
+    sendEAPOLKey(5, _replayCtr, false, false, true, true);
+}
+
 void RTW88IEEE80211::sendEAPOLKey(int step, const uint8_t *replay_counter,
-                                    bool install, bool ack, bool mic)
+                                    bool install, bool ack, bool mic, bool protect)
 {
     uint8_t frame[512] = {};
     uint8_t *eth = frame;
@@ -3023,12 +3100,14 @@ void RTW88IEEE80211::sendEAPOLKey(int step, const uint8_t *replay_counter,
     if (mic)     ki |= 0x0100; /* MIC */
     if (install) ki |= 0x0040; /* Install */
     if (ack)     ki |= 0x0080; /* ACK */
-    if (step == 4) ki |= 0x0200; /* Secure (bit 9) */
+    if (step >= 4) ki |= 0x0200; /* Secure (bit 9) */
+    if (step == 5) ki &= (uint16_t)~0x0008; /* group handshake message 2 */
     key[1] = (uint8_t)(ki >> 8);
     key[2] = (uint8_t)(ki & 0xff);
-    key[3] = 0; key[4] = 16; /* key length = 16 (AES-128) */
+    key[3] = 0; key[4] = step == 2 ? 16 : 0; /* zero in M4 and group message 2 */
     memcpy(key + 5, replay_counter, 8);  /* key[5..12]  = Replay Counter */
-    memcpy(key + 13, _snonce, 32);       /* key[13..44] = SNonce */
+    if (step == 2)
+        memcpy(key + 13, _snonce, 32);   /* key[13..44] = SNonce, zero otherwise */
     /* key[45..60] = Key IV (zeros), key[61..68] = RSC (zeros) */
     /* key[69..76] = Reserved (zeros), key[77..92] = MIC (below) */
 
@@ -3058,7 +3137,7 @@ void RTW88IEEE80211::sendEAPOLKey(int step, const uint8_t *replay_counter,
     uint32_t ethlen = 14 + eapol_total;
     mbuf_t m = rtw88_make_packet_mbuf(frame, ethlen);
     if (!m) return;
-    txDataFrame(m);
+    txDataFrame(m, protect);
 }
 
 /* ------------------------------------------------------------------ */
@@ -3490,7 +3569,7 @@ void RTW88IEEE80211::deliverAWDLEthernet(const uint8_t *da, const uint8_t *sa,
     _parent->injectRxAWDLFrame(m);
 }
 
-bool RTW88IEEE80211::txDataFrame(mbuf_t m)
+bool RTW88IEEE80211::txDataFrame(mbuf_t m, bool protectEapol)
 {
     if (!_hw || !_hw->ops || !_hw->ops->tx || !_vif || !_sta) {
         mbuf_freem(m);
@@ -3514,7 +3593,7 @@ bool RTW88IEEE80211::txDataFrame(mbuf_t m)
               _externalSupplicant, _state, _ptkConf, paylen);
     }
 
-    bool protected_frame = _wpa2 && _ptkConf && ethertype != ETH_P_PAE;
+    bool protected_frame = _wpa2 && _ptkConf && (ethertype != ETH_P_PAE || protectEapol);
 
     /* Use a QoS Data frame (24-byte header + 2-byte QoS Control) when HT is in
      * use — A-MPDU/BlockAck is strictly per-TID and a plain Data frame carries
@@ -3603,7 +3682,7 @@ bool RTW88IEEE80211::txDataFrame(mbuf_t m)
      * aggregation: rtw88 then sets the descriptor's AGG_EN bit and the hardware
      * builds A-MPDUs. (rtw_tx reads this flag directly; the txq/RTW_TXQ_AMPDU
      * path is unused by this port.) */
-    if (qos && _txBaActive)
+    if (qos && _txBaActive && ethertype != ETH_P_PAE)
         info->flags |= IEEE80211_TX_CTL_AMPDU;
     info->band  = (_targetBSS.channel > 14) ? NL80211_BAND_5GHZ
                                             : NL80211_BAND_2GHZ;
