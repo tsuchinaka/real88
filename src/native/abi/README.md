@@ -1,7 +1,7 @@
 # Tahoe 26.7 native IO80211 ABI headers
 
 Files in `abi/tahoe/` are slot-exact class declarations generated from the macOS 26.7
-kernel collection (same layout across 25G241 / 25G332 / 25G342 / 25G416). They are
+kernel collection (same layout across 25G241 / 25G332 / 25G342 / 25G416 / 25G450). They are
 adapted from `watchthelight-labs/WTLWireless` `abi/25G332` (ISC, Copyright (c)
 watchthelight); `iface_stubs.inc` was renamed for `Real88WiFiMenuIf` and the
 generated trace helper names.
