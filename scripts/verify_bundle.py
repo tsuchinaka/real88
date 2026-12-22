@@ -148,7 +148,8 @@ def main():
     builds = {b.get("Build"): b for b in abi}
     required_builds = {"25G241": "xnu-12377.161.15.700.19~2",
                        "25G332/25G342": "xnu-12377.161.15.701.48~2",
-                       "25G416": "xnu-12377.161.15.702.13~1"}
+                       "25G416": "xnu-12377.161.15.702.13~1",
+                       "25G450": "xnu-12377.161.15.702.20~3"}
     for bname, xnu in required_builds.items():
         if bname not in builds or builds[bname].get("Xnu") != xnu:
             fail(f"ABI allowlist missing {bname} / {xnu}")
