@@ -19,7 +19,7 @@
 3. **Native Tahoe Wi-Fi front end (src/native/)**
    - Adapted from watchthelight-labs/WTLWireless (src/native/WTLWirelessNative*.cpp/.hpp, abi/25G332/*.h, iface_stubs.inc, tools/kcabi generated headers), ISC License, Copyright (c) watchthelight. Original notice lines are preserved in adapted files.
    - Design and payload-layout references from ga403wm-hackintosh kexts/itlmt7925Native, BSD-3-Clause-Clear, Copyright (c) 2026 thanhnndev and contributors.
-   - IO80211/Skywalk class declarations under src/native/abi/tahoe are generated ABI facts for macOS Tahoe 26.7 (25G241 / 25G332 / 25G342 / 25G416); only declarations and sizes are included, no Apple binaries.
+   - IO80211/Skywalk class declarations under src/native/abi/tahoe are generated ABI facts for macOS Tahoe 26.7 (25G241 / 25G332 / 25G342 / 25G416 / 25G450); only declarations and sizes are included, no Apple binaries.
 
 4. **Bluetooth firmware loader (src/bluetooth/)**
    - Fork of RealtekBluetoothFirmware (zxystd, thegwchr, GPL-3.0-only) with Real88 changes: early ACPI \_SB.BTRK radio reset (warm-reboot enumeration fix), USB open/close handoff to bluetoothd, 32-event HCI command synchronization, fragment-index wrap fix, and diagnostics.
