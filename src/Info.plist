@@ -17,11 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>Real88WiFiCore</key>
@@ -45,7 +45,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright (c) 2026 tsuchinaka; derived from realtek rtw88 (GPL-2.0) and AirPort_RTW88. GPL-2.0 OR BSD-3-Clause.</string>
 	<key>OSBundleCompatibleVersion</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.iokit.IONetworkingFamily</key>

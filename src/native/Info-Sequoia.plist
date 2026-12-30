@@ -15,11 +15,11 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleVersion</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>Real88 WiFiMenu (Sequoia 15.8.5)</key>
@@ -94,7 +94,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright (c) 2026 tsuchinaka; adapted from WTLWireless (ISC, watchthelight) and itlmt7925Native (BSD-3-Clause-Clear, thanhnndev). ISC.</string>
 	<key>OSBundleCompatibleVersion</key>
-	<string>1.5.0</string>
+	<string>1.5.1</string>
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.driver.corecapture</key>
@@ -116,7 +116,7 @@
 		<key>com.apple.kpi.unsupported</key>
 		<string>20.0.0</string>
 		<key>com.tsuchinaka.Real88</key>
-		<string>1.5.0</string>
+		<string>1.5.1</string>
 	</dict>
 	<key>OSBundleRequired</key>
 	<string>Network-Root</string>

@@ -6,7 +6,7 @@
  * Tahoe 26.7 ABI data: WTLWireless abi/tahoe headers.
  */
 #include "Real88WiFiMenu.hpp"
-#define REAL88_WIFI_MENU_VERSION "1.5.0"
+#define REAL88_WIFI_MENU_VERSION "1.5.1"
 #include "Real88WiFiMenuIf.hpp"
 #include "Real88NativeAbi.hpp"
 #include "Real88NativeTrace.hpp"

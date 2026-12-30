@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 BUILD = ROOT / "build" / "unified"
 DIST = ROOT / "dist"
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 KEXT_NAME = "Real88.kext"
 
 CORE_ID = "com.tsuchinaka.Real88"

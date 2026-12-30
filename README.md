@@ -35,7 +35,7 @@ audio, and HID support. Wi-Fi/Bluetooth coexistence is enabled by default.
 
 | Item | Requirement |
 | --- | --- |
-| macOS | Sequoia **15.8.5** (`24H350`, Darwin 24) and Tahoe **26.7+** (`25G241`/`25G332`/`25G342`/`25G416`, Darwin 25) |
+| macOS | Sequoia **15.8.5** (`24H350`, Darwin 24) and Tahoe **26.7+** (`25G241`/`25G332`/`25G342`/`25G416`/`25G450`, Darwin 25) |
 | Architecture | x86_64 |
 | Wi-Fi | RTL8822CE, PCI `10EC:C822` |
 | Bluetooth | Realtek USB, `0BDA:B00C` |
@@ -53,10 +53,10 @@ A ready-to-use, ad-hoc signed bundle is committed at `dist/Real88.kext`.
 
 | Component | Binary | Size | SHA-256 |
 | --- | --- | ---: | --- |
-| Core | `Contents/MacOS/Real88` | 1,944,240 B | `3a95397507630adc1e604f4978de389cd9cc27e704c020bad2cc2c9e829d7750` |
-| Wi-Fi front end (Tahoe) | `Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu` | 176,624 B | `4bf5db2620075c61351b8386f3c494ce10e7847eec7f0369aa80e8951f26351d` |
-| Wi-Fi front end (Sequoia) | `Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/MacOS/Real88WiFiMenuSequoia` | 175,200 B | `97e176efee22597799ae1c9fa9d4ff08087b23e998b741c9118253df08e44ff2` |
-| Bluetooth | `Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth` | 1,058,224 B | `39ec8fef5b51603b5d0ca6753bca157229e10c27a16ac96181bf8d0bfd000a00` |
+| Core | `Contents/MacOS/Real88` | 1,944,448 B | `c29b8a29008a4d798dd6672b3558e51fd681fc45118bf62974e83b516b7f8316` |
+| Wi-Fi front end (Tahoe) | `Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu` | 176,624 B | `af21e8fe7744a6c9fe71568a44cef0ca68237e123d5d5de12415ca6cb7063076` |
+| Wi-Fi front end (Sequoia) | `Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/MacOS/Real88WiFiMenuSequoia` | 175,200 B | `bcd2159fa4f38c1f8ee180c87c8177d0290e9f4c9c89046fc9964d6625cbb25c` |
+| Bluetooth | `Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth` | 1,058,224 B | `e3e78d932175fb71634bac0c02ac4b89897d7cd09e6a2021819719a9dcd866b8` |
 
 The bundle targets x86_64 and macOS Sequoia 15.8.5 / Tahoe 26.7+ and is ad-hoc signed for
 OpenCore injection. It is not Developer ID signed for installation into
