@@ -26,21 +26,22 @@ BUNDLE = ROOT / "dist" / "Real88.kext"
 GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
 OLD_NAMES = ["rtw88.kext", "Real88BT.kext", "Real88WiFi.kext", "Real88BLE.kext"]
 NEW_ENTRIES = [
-    ("Real88.kext", "Contents/MacOS/Real88"),
-    ("Real88.kext/Contents/PlugIns/Real88WiFiMenu.kext", "Contents/MacOS/Real88WiFiMenu"),
-    ("Real88.kext/Contents/PlugIns/Real88Bluetooth.kext", "Contents/MacOS/Real88Bluetooth"),
+    ("Real88.kext", "Contents/MacOS/Real88", "24.0.0", "25.99.99", "Real88 unified kext (Sequoia 15.8.5 + Tahoe 26.7+)"),
+    ("Real88.kext/Contents/PlugIns/Real88WiFiMenuSequoia.kext", "Contents/MacOS/Real88WiFiMenuSequoia", "24.0.0", "24.99.99", "Real88 native Wi-Fi plugin (Sequoia)"),
+    ("Real88.kext/Contents/PlugIns/Real88WiFiMenu.kext", "Contents/MacOS/Real88WiFiMenu", "25.6.0", "25.99.99", "Real88 native Wi-Fi plugin (Tahoe)"),
+    ("Real88.kext/Contents/PlugIns/Real88Bluetooth.kext", "Contents/MacOS/Real88Bluetooth", "24.0.0", "25.99.99", "Real88 Bluetooth firmware loader"),
 ]
 
 
-def make_entry(bundle_path, exe_path):
+def make_entry(bundle_path, exe_path, min_kernel, max_kernel, comment):
     return {
         "Arch": "x86_64",
         "BundlePath": bundle_path,
-        "Comment": "Real88 unified kext (Tahoe 26.7+)" if bundle_path == "Real88.kext" else "Real88 plugin",
+        "Comment": comment,
         "Enabled": True,
         "ExecutablePath": exe_path,
-        "MaxKernel": "25.99.99",
-        "MinKernel": "25.6.0",
+        "MaxKernel": max_kernel,
+        "MinKernel": min_kernel,
         "PlistPath": "Contents/Info.plist",
     }
 
@@ -102,7 +103,7 @@ def main():
         kept.append(e)
         if bp == "BlueToolFixup.kext":
             insert_at = len(kept)
-    new = [make_entry(b, x) for b, x in NEW_ENTRIES]
+    new = [make_entry(*row) for row in NEW_ENTRIES]
     if insert_at is None:
         # put after Lilu if present, otherwise at end
         insert_at = len(kept)

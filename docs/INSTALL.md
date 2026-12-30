@@ -1,7 +1,7 @@
-# Real88.kext installation (OpenCore, macOS Tahoe 26.7+ / Darwin 25.6+)
+# Real88.kext installation (OpenCore, macOS Sequoia 15.8.5 & Tahoe 26.7+)
 
 > Target: HP 240 G8-class machine with RTL8822CE (`10EC:C822`) and USB Bluetooth `0BDA:B00C`.
-> Applies only to macOS **26.7 or newer** (OpenCore `MinKernel 25.6.0`, `MaxKernel 25.99.99`).
+> Supports macOS **Sequoia 15.8.5 (`24H350`)** (`MinKernel 24.0.0`, `MaxKernel 24.99.99`) and **Tahoe 26.7+** (`MinKernel 25.6.0`, `MaxKernel 25.99.99`).
 > Keep a known-good EFI backup and another way online (Ethernet/USB tethering) before rebooting.
 
 ## 1. Build (optional; prebuilt bundle included)
@@ -23,9 +23,10 @@ Copy the whole `dist/Real88.kext` folder to `EFI/OC/Kexts/Real88.kext`. OpenCore
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `Lilu.kext` | `Contents/MacOS/Lilu` | `Contents/Info.plist` | | | `x86_64` | true |
 | 2 | `BlueToolFixup.kext` | `Contents/MacOS/BlueToolFixup` | `Contents/Info.plist` | `21.0.0` | | `x86_64` | true |
-| 3 | `Real88.kext` | `Contents/MacOS/Real88` | `Contents/Info.plist` | `25.6.0` | `25.99.99` | `x86_64` | true |
-| 4 | `Real88.kext/Contents/PlugIns/Real88WiFiMenu.kext` | `Contents/MacOS/Real88WiFiMenu` | `Contents/Info.plist` | `25.6.0` | `25.99.99` | `x86_64` | true |
-| 5 | `Real88.kext/Contents/PlugIns/Real88Bluetooth.kext` | `Contents/MacOS/Real88Bluetooth` | `Contents/Info.plist` | `25.6.0` | `25.99.99` | `x86_64` | true |
+| 3 | `Real88.kext` | `Contents/MacOS/Real88` | `Contents/Info.plist` | `24.0.0` | `25.99.99` | `x86_64` | true |
+| 4 | `Real88.kext/Contents/PlugIns/Real88WiFiMenuSequoia.kext` | `Contents/MacOS/Real88WiFiMenuSequoia` | `Contents/Info.plist` | `24.0.0` | `24.99.99` | `x86_64` | true |
+| 5 | `Real88.kext/Contents/PlugIns/Real88WiFiMenu.kext` | `Contents/MacOS/Real88WiFiMenu` | `Contents/Info.plist` | `25.6.0` | `25.99.99` | `x86_64` | true |
+| 6 | `Real88.kext/Contents/PlugIns/Real88Bluetooth.kext` | `Contents/MacOS/Real88Bluetooth` | `Contents/Info.plist` | `24.0.0` | `25.99.99` | `x86_64` | true |
 
 Remove or disable old entries/kexts: `rtw88.kext`, `Real88BT.kext`, `Real88WiFi.kext`, `Real88BLE.kext`, `AirportItlwm.kext`, `itlwm.kext`, `AirportBrcmFixup.kext` and any Broadcom/Intel Bluetooth injectors that could claim the same devices. Do **not** load `IO80211FamilyLegacy.kext` or a replacement `IOSkywalkFamily.kext`: the native plugin targets Tahoe's stock `IO80211Family 12.0` + `IOSkywalkFamily 1.0`.
 

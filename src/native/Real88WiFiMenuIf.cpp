@@ -591,7 +591,11 @@ void Real88WiFiMenuIf::pollControl() {
     if (dpEnabled && __atomic_exchange_n(&wclReadyPending, false, __ATOMIC_ACQ_REL)) postWclReady();
     if (dirty && ctl) {
         ctl->setLinkStatus(kIONetworkLinkValid | (up ? kIONetworkLinkActive : 0), up ? ctl->getSelectedMedium() : nullptr, up ? speed : 0);
+#ifdef REAL88_ABI_SEQUOIA
+        bool ok = IO80211InfraInterface::setLinkState((IO80211LinkState)(up ? 2 : 1), 0, false, 0);
+#else
         bool ok = IO80211InfraInterface::setLinkState((IO80211LinkState)(up ? 2 : 1), 0, false, 0, 0);
+#endif
         real88Trace(ctl, "dp:link=%u family=%u state=%u", up, ok, IO80211InfraInterface::linkState());
         setProperty("Real88NativeRadioLink", up);
     }

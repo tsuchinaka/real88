@@ -55,7 +55,11 @@ public:
 #include "iface_stubs.inc"
 #undef REAL88_IFACE_DECLS
 
+#ifdef REAL88_ABI_SEQUOIA
+    IOReturn setMacAddress(ether_addr &addresses) override;
+#else
     IOReturn setWCL_LINK_STATE_UPDATE(apple80211_wcl_update_link_state *a1) override;
+#endif
 
 private:
     bool createPoolAndQueues();

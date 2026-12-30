@@ -6,7 +6,7 @@
  * Tahoe 26.7 ABI data: WTLWireless abi/tahoe headers.
  */
 #include "Real88WiFiMenu.hpp"
-#define REAL88_WIFI_MENU_VERSION "1.0.0"
+#define REAL88_WIFI_MENU_VERSION "1.5.0"
 #include "Real88WiFiMenuIf.hpp"
 #include "Real88NativeAbi.hpp"
 #include "Real88NativeTrace.hpp"
@@ -19,7 +19,11 @@
 OSDefineMetaClassAndStructors(Real88WiFiMenu, IO80211Controller)
 
 namespace {
+#ifdef REAL88_ABI_SEQUOIA
+const char kOwnerId[] = "com.tsuchinaka.Real88.WiFiMenuSequoia";
+#else
 const char kOwnerId[] = "com.tsuchinaka.Real88.WiFiMenu";
+#endif
 const int kProhibited = 0x3a;              // ENOTSUP, what Apple's driver answers for a refused request
 
 template <typename T>

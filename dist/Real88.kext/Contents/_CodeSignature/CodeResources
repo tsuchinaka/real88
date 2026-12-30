@@ -10,19 +10,28 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			ziWH7UkV+e7X0seJfxqodDTWB5w=
+			NO52jw5S8iicx1LqeDltBV5YT0w=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"ce2587ed4915f9eed7d2c7897f1aa87434d6079c"</string>
+			<string>cdhash H"81c7afe8bd7eceb8bdf6f43b08477ac3ae7a4e2a" or cdhash H"34ee768f0e52f2289cc752ea78396d055e584f4c"</string>
 		</dict>
 		<key>PlugIns/Real88WiFiMenu.kext</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			k/R/XLPkHd8dbYgqIGh66abTZKk=
+			z4wHXFW8leCO+/0o2Qj1YDV1B0U=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"93f47f5cb3e41ddf1d6d882a20687ae9a6d364a9"</string>
+			<string>cdhash H"e57b57c554c26b15c08371e5abc7116b92b8260b" or cdhash H"cf8c075c55bc95e08efbfd28d908f56035750745"</string>
+		</dict>
+		<key>PlugIns/Real88WiFiMenuSequoia.kext</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			8Jv2RujOE8DRAj2uaN0kjtMLbOM=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"75750e70583925aa5b3862b718f75cad74373d28" or cdhash H"f09bf646e8ce13c0d1023dae68dd248ed30b6ce3"</string>
 		</dict>
 	</dict>
 	<key>rules</key>

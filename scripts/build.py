@@ -22,11 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 BUILD = ROOT / "build" / "unified"
 DIST = ROOT / "dist"
-VERSION = "1.0.0"
+VERSION = "1.5.0"
 KEXT_NAME = "Real88.kext"
 
 CORE_ID = "com.tsuchinaka.Real88"
 NATIVE_ID = "com.tsuchinaka.Real88.WiFiMenu"
+NATIVE_SEQ_ID = "com.tsuchinaka.Real88.WiFiMenuSequoia"
 BT_ID = "com.tsuchinaka.Real88.Bluetooth"
 
 
@@ -92,7 +93,7 @@ def main():
 
     if BUILD.exists() and not args.keep:
         shutil.rmtree(BUILD)
-    for d in ["core/driver", "core/compat", "core/kext", "native", "bt", "kmod"]:
+    for d in ["core/driver", "core/compat", "core/kext", "native", "native_sequoia", "bt", "kmod"]:
         (BUILD / d).mkdir(parents=True, exist_ok=True)
     workers = min(8, os.cpu_count() or 4)
 
@@ -150,16 +151,16 @@ def main():
         cjob(core_src / f, BUILD / "core/kext" / (Path(f).stem + ".o"), core_cxxflags, cxx)
     compile_many(jobs, workers)
 
-    # kmod templates for the three parts
+    # kmod templates for the four parts
     kmod_objs = {}
-    for part, ident in [("core", CORE_ID), ("native", NATIVE_ID), ("bt", BT_ID)]:
+    for part, ident in [("core", CORE_ID), ("native", NATIVE_ID), ("native_sequoia", NATIVE_SEQ_ID), ("bt", BT_ID)]:
         obj = BUILD / "kmod" / f"kmod_{part}.o"
         kmod_objs[part] = obj
         run([cc, *kgext_flags, "-std=gnu11", f"-DKEXT_ID={ident}",
              f'-DKEXT_VERSION="{VERSION}"', "-c", SRC / "kmod_info.c", "-o", obj])
 
     parts = BUILD / "parts"
-    for name in ["Real88", "Real88WiFiMenu", "Real88Bluetooth"]:
+    for name in ["Real88", "Real88WiFiMenu", "Real88WiFiMenuSequoia", "Real88Bluetooth"]:
         d = parts / f"{name}.kext" / "Contents" / "MacOS"
         d.mkdir(parents=True, exist_ok=True)
 
@@ -170,32 +171,40 @@ def main():
          "-o", core_bin, *core_objs, kmod_objs["core"]])
     shutil.copy2(SRC / "Info.plist", parts / "Real88.kext/Contents/Info.plist")
 
-    # ---------------------------------------------------------------- native plugin
-    print("=== native (Real88WiFiMenu)", flush=True)
-    native_cxxflags = [
+    # ---------------------------------------------------------------- native plugins (Tahoe + Sequoia)
+    native_common_flags = [
         "-arch", "x86_64", "-mmacosx-version-min=10.15", "-mkernel", "-nostdinc", "-nostdinc++",
         "-fno-builtin", "-fno-common", "-fno-stack-protector", "-fno-exceptions", "-fno-rtti",
         "-fno-use-cxa-atexit", "-fno-register-global-dtors-with-atexit", "-fapple-kext",
         "-std=gnu++17", "-DKERNEL", "-DKERNEL_PRIVATE", "-DDRIVER_PRIVATE", "-DAPPLE", "-DNeXT",
         "-isystem", res_dir / "include", "-I", sdk_kernel,
-        "-I", SRC / "shared", "-I", SRC / "native", "-I", SRC / "native/abi/tahoe",
+        "-I", SRC / "shared", "-I", SRC / "native",
         "-O2", "-g0", "-Wall", "-Wno-unused-parameter", "-Wno-deprecated-declarations",
         "-Wno-inconsistent-missing-override",
     ]
     native_srcs = ["Real88NativeTrace.cpp", "Real88WiFiMenu.cpp", "Real88WiFiMenuIf.cpp", "Real88WiFiMenuReq.cpp"]
-    native_objs = []
-    njobs = []
-    for f in native_srcs:
-        obj = BUILD / "native" / (Path(f).stem + ".o")
-        native_objs.append(obj)
-        njobs.append((Path(f).stem, [cxx, *native_cxxflags, "-c", SRC / "native" / f, "-o", obj]))
-    compile_many(njobs, workers)
-    native_bin = parts / "Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu"
-    run([cxx, "-arch", "x86_64", "-mmacosx-version-min=10.15", "-nostdlib", "-Xlinker", "-kext",
-         "-Xlinker", "-export_dynamic", *native_objs, kmod_objs["native"],
-         "-L", Path(sdk) / "usr/lib", "-lkmodc++", "-lkmod",
-         res_dir / "lib/darwin/libclang_rt.cc_kext.a", "-o", native_bin])
-    shutil.copy2(SRC / "native/Info.plist", parts / "Real88WiFiMenu.kext/Contents/Info.plist")
+
+    for label, kmod_key, bdir, kext_name, abi_dir, extra_flags, plist_src in [
+        ("native (Real88WiFiMenu - Tahoe)", "native", "native", "Real88WiFiMenu",
+         SRC / "native/abi/tahoe", [], SRC / "native/Info.plist"),
+        ("native (Real88WiFiMenuSequoia - Sequoia)", "native_sequoia", "native_sequoia", "Real88WiFiMenuSequoia",
+         SRC / "native/abi/sequoia", ["-DREAL88_ABI_SEQUOIA=1"], SRC / "native/Info-Sequoia.plist"),
+    ]:
+        print(f"=== {label}", flush=True)
+        cxxflags = [*native_common_flags, "-I", abi_dir, *extra_flags]
+        objs = []
+        njobs = []
+        for f in native_srcs:
+            obj = BUILD / bdir / (Path(f).stem + ".o")
+            objs.append(obj)
+            njobs.append((f"{bdir}/{Path(f).stem}", [cxx, *cxxflags, "-c", SRC / "native" / f, "-o", obj]))
+        compile_many(njobs, workers)
+        nbin = parts / f"{kext_name}.kext/Contents/MacOS/{kext_name}"
+        run([cxx, "-arch", "x86_64", "-mmacosx-version-min=10.15", "-nostdlib", "-Xlinker", "-kext",
+             "-Xlinker", "-export_dynamic", *objs, kmod_objs[kmod_key],
+             "-L", Path(sdk) / "usr/lib", "-lkmodc++", "-lkmod",
+             res_dir / "lib/darwin/libclang_rt.cc_kext.a", "-o", nbin])
+        shutil.copy2(plist_src, parts / f"{kext_name}.kext/Contents/Info.plist")
 
     # ---------------------------------------------------------------- bluetooth plugin
     print("=== bluetooth (Real88Bluetooth)", flush=True)
@@ -233,11 +242,13 @@ def main():
     shutil.copy2(SRC / "Info.plist", out / "Contents/Info.plist")
     shutil.copy2(core_bin, out / "Contents/MacOS/Real88")
     shutil.copytree(parts / "Real88WiFiMenu.kext", out / "Contents/PlugIns/Real88WiFiMenu.kext")
+    shutil.copytree(parts / "Real88WiFiMenuSequoia.kext", out / "Contents/PlugIns/Real88WiFiMenuSequoia.kext")
     shutil.copytree(parts / "Real88Bluetooth.kext", out / "Contents/PlugIns/Real88Bluetooth.kext")
 
     if not args.unsigned:
         for k in [out / "Contents/PlugIns/Real88Bluetooth.kext",
                   out / "Contents/PlugIns/Real88WiFiMenu.kext",
+                  out / "Contents/PlugIns/Real88WiFiMenuSequoia.kext",
                   out]:
             r = subprocess.run(["codesign", "--force", "--sign", "-", str(k)],
                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -247,6 +258,7 @@ def main():
     print(f"\nOK {out}")
     for rel in ["Contents/MacOS/Real88",
                 "Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu",
+                "Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/MacOS/Real88WiFiMenuSequoia",
                 "Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth"]:
         p = out / rel
         sha = subprocess.check_output(["shasum", "-a", "256", str(p)], text=True).split()[0]

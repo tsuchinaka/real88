@@ -22,22 +22,31 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.0.0"
+VERSION = "1.5.0"
 IDS = {
     "core": "com.tsuchinaka.Real88",
     "native": "com.tsuchinaka.Real88.WiFiMenu",
+    "native_sequoia": "com.tsuchinaka.Real88.WiFiMenuSequoia",
     "bt": "com.tsuchinaka.Real88.Bluetooth",
 }
 BINS = [
     ("core", "Contents/MacOS/Real88", "Real88"),
     ("native", "Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu", "Real88WiFiMenu"),
+    ("native_sequoia", "Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/MacOS/Real88WiFiMenuSequoia", "Real88WiFiMenuSequoia"),
     ("bt", "Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth", "Real88Bluetooth"),
 ]
 PLISTS = [
     ("core", "Contents/Info.plist"),
     ("native", "Contents/PlugIns/Real88WiFiMenu.kext/Contents/Info.plist"),
+    ("native_sequoia", "Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/Info.plist"),
     ("bt", "Contents/PlugIns/Real88Bluetooth.kext/Contents/Info.plist"),
 ]
+MIN_OS = {
+    "core": "15.0",
+    "native": "26.7",
+    "native_sequoia": "15.0",
+    "bt": "15.0",
+}
 ALLOWED_MISSING = re.compile(r"^__ZN19IONetworkController\d+_RESERVEDIONetworkController\d+Ev$")
 
 
@@ -95,7 +104,11 @@ def main():
 
     # ---- layout / plists
     installed = sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob("*.kext"))
-    for required in ["Contents/PlugIns/Real88WiFiMenu.kext", "Contents/PlugIns/Real88Bluetooth.kext"]:
+    for required in [
+        "Contents/PlugIns/Real88WiFiMenu.kext",
+        "Contents/PlugIns/Real88WiFiMenuSequoia.kext",
+        "Contents/PlugIns/Real88Bluetooth.kext",
+    ]:
         if required not in installed:
             fail(f"missing nested kext {required}")
     if any("Real88BLE" in p or "Real88BT.kext" in p or "Real88WiFi.kext" in p for p in installed):
@@ -114,8 +127,8 @@ def main():
             fail(f"{part}: version mismatch")
         if pl.get("CFBundlePackageType") != "KEXT":
             fail(f"{part}: not KEXT package")
-        if pl.get("LSMinimumSystemVersion") != "26.7":
-            fail(f"{part}: LSMinimumSystemVersion is not 26.7 (Tahoe 26.7+ only)")
+        if pl.get("LSMinimumSystemVersion") != MIN_OS[part]:
+            fail(f"{part}: LSMinimumSystemVersion is {pl.get('LSMinimumSystemVersion')}, expected {MIN_OS[part]}")
 
     core_pl = plists["core"]
     pers = core_pl["IOKitPersonalities"]
@@ -129,21 +142,24 @@ def main():
     if core_pl["OSBundleLibraries"].get("com.apple.iokit.IO80211FamilyLegacy"):
         fail("core still depends on IO80211FamilyLegacy")
 
-    nat_pl = plists["native"]
-    nat_p = next(iter(nat_pl["IOKitPersonalities"].values()))
-    if nat_p["IOClass"] != "Real88WiFiMenu" or nat_p["IOProviderClass"] != "RTW88PCIDevice":
-        fail("native personality must match RTW88PCIDevice as Real88WiFiMenu")
-    if nat_p["IOMatchCategory"] == "IODefaultMatchCategory":
-        fail("native personality must use its own match category")
-    if nat_pl["OSBundleLibraries"].get("com.tsuchinaka.Real88") != VERSION:
-        fail("native plugin does not depend on core version")
-    libs = nat_pl["OSBundleLibraries"]
-    if libs.get("com.apple.iokit.IO80211Family") != "12.0" or "com.apple.iokit.IO80211FamilyLegacy" in libs:
-        fail("native plugin must link Tahoe IO80211Family 12.0, not Legacy")
-    if libs.get("com.apple.iokit.IOSkywalkFamily") != "1.0" or libs.get("com.apple.driver.corecapture") != "1.0.4":
-        fail("native plugin missing Skywalk/CoreCapture dependencies")
-    if nat_p.get("Real88WiFiMenuEnabled") is not True or nat_p.get("Real88WiFiMenuInterface") is not True:
-        fail("native plugin should be enabled with interface by default")
+    for nat_part in ("native", "native_sequoia"):
+        nat_pl = plists[nat_part]
+        nat_p = next(iter(nat_pl["IOKitPersonalities"].values()))
+        if nat_p["IOClass"] != "Real88WiFiMenu" or nat_p["IOProviderClass"] != "RTW88PCIDevice":
+            fail(f"{nat_part} personality must match RTW88PCIDevice as Real88WiFiMenu")
+        if nat_p["IOMatchCategory"] == "IODefaultMatchCategory":
+            fail(f"{nat_part} personality must use its own match category")
+        if nat_pl["OSBundleLibraries"].get("com.tsuchinaka.Real88") != VERSION:
+            fail(f"{nat_part} plugin does not depend on core version")
+        libs = nat_pl["OSBundleLibraries"]
+        if libs.get("com.apple.iokit.IO80211Family") != "12.0" or "com.apple.iokit.IO80211FamilyLegacy" in libs:
+            fail(f"{nat_part} plugin must link IO80211Family 12.0, not Legacy")
+        if libs.get("com.apple.iokit.IOSkywalkFamily") != "1.0" or libs.get("com.apple.driver.corecapture") != "1.0.4":
+            fail(f"{nat_part} plugin missing Skywalk/CoreCapture dependencies")
+        if nat_p.get("Real88WiFiMenuEnabled") is not True or nat_p.get("Real88WiFiMenuInterface") is not True:
+            fail(f"{nat_part} plugin should be enabled with interface by default")
+
+    nat_p = next(iter(plists["native"]["IOKitPersonalities"].values()))
     abi = nat_p.get("Real88NativeAbi", {}).get("Builds", [])
     builds = {b.get("Build"): b for b in abi}
     required_builds = {"25G241": "xnu-12377.161.15.700.19~2",
@@ -151,18 +167,31 @@ def main():
                        "25G416": "xnu-12377.161.15.702.13~1"}
     for bname, xnu in required_builds.items():
         if bname not in builds or builds[bname].get("Xnu") != xnu:
-            fail(f"ABI allowlist missing {bname} / {xnu}")
+            fail(f"Tahoe ABI allowlist missing {bname} / {xnu}")
         sizes = builds[bname].get("Sizes", {})
         if sizes.get("IO80211Controller") != 296 or sizes.get("IO80211InfraProtocol") != 304 or sizes.get("IOSkywalkNetworkInterface") != 224:
-            fail(f"ABI allowlist sizes wrong for {bname}")
+            fail(f"Tahoe ABI allowlist sizes wrong for {bname}")
+
+    seq_p = next(iter(plists["native_sequoia"]["IOKitPersonalities"].values()))
+    seq_abi = seq_p.get("Real88NativeAbi", {}).get("Builds", [])
+    seq_builds = {b.get("Build"): b for b in seq_abi}
+    if "24H350" not in seq_builds or seq_builds["24H350"].get("Xnu") != "xnu-11417.140.69.714.21~3":
+        fail("Sequoia ABI allowlist missing 24H350 / xnu-11417.140.69.714.21~3")
+    seq_sizes = seq_builds["24H350"].get("Sizes", {})
+    if seq_sizes.get("IO80211Controller") != 296 or seq_sizes.get("IO80211InfraProtocol") != 288 or seq_sizes.get("IOSkywalkNetworkInterface") != 208:
+        fail("Sequoia ABI allowlist sizes wrong for 24H350")
+
     local = run(["uname", "-v"])
+    darwin_major = int(run(["uname", "-r"]).strip().split(".")[0])
+    all_abi = abi + seq_abi
     m = re.search(r"xnu-[0-9.~]+", local)
-    if m and not any(x[1] in local for x in [(b["Build"], b["Xnu"]) for b in abi]) and "~" in m.group(0):
-        # This catches a build whose xnu tag is not allowlisted (the plugin would decline by design).
-        fail(f"running kernel {m.group(0)} is not in the native ABI allowlist")
+    if m and not any(x[1] in local for x in [(b["Build"], b["Xnu"]) for b in all_abi]) and "~" in m.group(0):
+        fail(f"running kernel {m.group(0)} is not in any native ABI allowlist")
     local_build = run(["sw_vers", "-buildVersion"]).strip()
     if local_build == "25G342" and "25G332/25G342" not in builds:
         fail("local 25G342 not allowed")
+    if local_build == "24H350" and "24H350" not in seq_builds:
+        fail("local 24H350 not allowed")
 
     bt_pl = plists["bt"]
     bt_pers = bt_pl["IOKitPersonalities"]
@@ -207,6 +236,13 @@ def main():
         kc_defs = kc_defined_symbols()
         core_defs = defined_core_symbols(bundle / "Contents/MacOS/Real88")
         for part, rel, exe in BINS:
+            # Skip cross-OS native plugin symbol check against the running OS kernel collection
+            if part == "native" and darwin_major < 25:
+                print(f"SKIP: {rel} KC import check (Tahoe plugin on Darwin {darwin_major})")
+                continue
+            if part == "native_sequoia" and darwin_major >= 25:
+                print(f"SKIP: {rel} KC import check (Sequoia plugin on Darwin {darwin_major})")
+                continue
             p = bundle / rel
             allowed = kc_defs | (core_defs if part != "core" else set())
             undef = sorted({l.split()[-1] for l in run(["nm", "-u", str(p)]).splitlines() if l.split()})
@@ -228,11 +264,12 @@ def main():
                  "src/Real88WiFi.plist"]:
         if (ROOT / gone).exists():
             fail(f"legacy path still present: {gone}")
-    stubs = (ROOT / "src/native/abi/tahoe/iface_stubs.inc").read_text()
-    decls = len(re.findall(r"override;\s*// slot", stubs))
-    defs = len(re.findall(r"^IOReturn Real88WiFiMenuIf::", stubs, re.M))
-    if decls < 190 or defs < 150:
-        fail(f"generated stub table incomplete (decls={decls}, defs={defs})")
+    for abi_name, min_decls, min_defs in [("tahoe", 190, 150), ("sequoia", 185, 150)]:
+        stubs = (ROOT / f"src/native/abi/{abi_name}/iface_stubs.inc").read_text()
+        decls = len(re.findall(r"override;\s*// slot", stubs))
+        defs = len(re.findall(r"^IOReturn Real88WiFiMenuIf::", stubs, re.M))
+        if decls < min_decls or defs < min_defs:
+            fail(f"{abi_name} generated stub table incomplete (decls={decls}, defs={defs})")
 
     print("PASS: bundle structure, plists, ABI allowlist, binaries, legacy removal")
     print(f"OK: {bundle}")

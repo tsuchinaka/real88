@@ -202,11 +202,17 @@ IOReturn Real88WiFiMenuIf::getHW_SUPPORTED_CHANNELS(apple80211_sup_channel_data 
     return fillChannels(ops, core, d);
 }
 
+#ifdef REAL88_ABI_SEQUOIA
+// Slot 417 on Sequoia (IO80211SkywalkInterface): setMacAddress(ether_addr&).
+IOReturn Real88WiFiMenuIf::setMacAddress(ether_addr &addresses) {
+    real88Call(ctl, 'S', 417);
+#else
 // Slot 470 on 25G241: setMacAddress(mloAddrArray&). RTL8822CE keeps its factory
 // station address in this driver; returning NotPermitted tells the Family the
 // private address was not applied, and it keeps the hardware address.
 IOReturn Real88WiFiMenuIf::setMacAddress(mloAddrArray &addresses) {
     real88Call(ctl, 'S', 470);
+#endif
     uint8_t m[6];
     memcpy(m, &addresses, 6);
     if ((m[0] & 1) || !(m[0] | m[1] | m[2] | m[3] | m[4] | m[5]))
@@ -241,11 +247,17 @@ IOReturn Real88WiFiMenuIf::gatedSetMac(OSObject *owner, void *mac, void *rc, voi
 // Then 0xed, scan done, a 4-byte status (0 = ok), which WCLScanManager::scanDoneEventHandler ends the request with.
 namespace {
 const uint32_t kEventScanResult = 0xc9, kEventScanDone = 0xed;
-const uint32_t kBeaconHeader = 0x44;   // 0x44 on Tahoe, 0x40 on Sequoia (<= Real88WiFiMenuIf::kBeaconHeader)
+#ifdef REAL88_ABI_SEQUOIA
+const uint32_t kBeaconHeader = 0x40;   // Sequoia (24H350): flags at +0x3c, IEs at +0x40
+const uint32_t kBeaconFlagsOff = 0x3c;
+#else
+const uint32_t kBeaconHeader = 0x44;   // Tahoe (25G241+): flags at +0x40, IEs at +0x44
+const uint32_t kBeaconFlagsOff = 0x40;
+#endif
 void buildBeacon(uint8_t *m, const real88_bss_info &b) {
     const uint32_t ieLen = b.ie_len > REAL88_BSS_IE_MAX ? REAL88_BSS_IE_MAX : b.ie_len;
     const uint8_t ssidLen = b.ssid_len > 32 ? 32 : b.ssid_len;
-    bzero(m, 0x44);
+    bzero(m, kBeaconHeader);
     store<uint32_t>(m, 0, ieLen);
     store<uint16_t>(m, 4, real88Chanspec(b.channel, b.ie, ieLen));
     memcpy(m + 6, b.ssid, ssidLen);
@@ -255,8 +267,8 @@ void buildBeacon(uint8_t *m, const real88_bss_info &b) {
     store<int32_t>(m, 0x30, b.rssi);
     store<uint16_t>(m, 0x38, b.beacon_interval);
     store<uint16_t>(m, 0x3a, b.capability);
-    store<uint32_t>(m, 0x40, 2u | 0x80u | (b.rssi ? 0x4000u : 0u));
-    memcpy(m + 0x44, b.ie, ieLen);
+    store<uint32_t>(m, kBeaconFlagsOff, 2u | 0x80u | (b.rssi ? 0x4000u : 0u));
+    memcpy(m + kBeaconHeader, b.ie, ieLen);
 }
 } // namespace
 
@@ -380,7 +392,12 @@ const uint32_t kEventBeaconCounter = 0xaf;   // WCLNetManager::updateBeaconCount
 // nonzero and the u32 beacon count at +0x28 is nonzero; the traffic one when +0x1d8, +0x1d9 are nonzero and the u32 at
 // +0x1c exceeds the one at +0x14 or the u32 at +0x24 is nonzero. +0 nonzero makes the s32 at +4 the RSSI; +0x54 nonzero
 // skips a callback whose contract is not read. Everything else is left zero (optional sections, each with its own flag).
+#ifdef REAL88_ABI_SEQUOIA
+// Sequoia WCLConfigManager::handleLqmUpdate expects exactly 0x150 bytes (+0 valid, +4 RSSI).
+const uint32_t kEventLqmUpdate = 0x27, kLqmSize = 0x150;
+#else
 const uint32_t kEventLqmUpdate = 0x27, kLqmSize = 0x1dc;
+#endif
 }
 
 IOReturn Real88WiFiMenuIf::gatedJoin(OSObject *owner, void *params, void *rc, void *, void *) {
@@ -482,7 +499,11 @@ IOReturn Real88WiFiMenuIf::setWCL_LEAVE_NETWORK(apple80211_leave_network *) {
     return kIOReturnSuccess;
 }
 
+#ifdef REAL88_ABI_SEQUOIA
+IOReturn Real88WiFiMenuIf::setWCL_JOIN_ABORT(void *) {
+#else
 IOReturn Real88WiFiMenuIf::setWCL_JOIN_ABORT(apple80211_wcl_abort_join *) {
+#endif
 
     real88Call(ctl, 'S', 601);
     IOLockLock(lock);
@@ -555,9 +576,16 @@ IOReturn Real88WiFiMenuIf::getWCL_EXTENDED_BSS_INFO(apple80211_extended_bss_info
     if (!d) return kIOReturnError;
     uint8_t *b = (uint8_t *)d;
     static const uint32_t verOff[4] = {0, 0xbc, 0xcc, 0xd4};
+#ifdef REAL88_ABI_SEQUOIA
+    static const uint32_t kExtBssSize = 0x1e0;
+    static const uint32_t kExtBssRsnOff = 0xdd;
+#else
+    static const uint32_t kExtBssSize = 0x214;
+    static const uint32_t kExtBssRsnOff = 0x113;
+#endif
     uint32_t ver[4];
     for (int i = 0; i < 4; i++) ver[i] = load<uint32_t>(b, verOff[i]);
-    bzero(b, 0x214);              // 0x214 on Tahoe, 0x1e0 on Sequoia
+    bzero(b, kExtBssSize);
     for (int i = 0; i < 4; i++) store<uint32_t>(b, verOff[i], ver[i]);
     store<uint16_t>(b, 0xcc + 4, 0xffff);
     store<uint16_t>(b, 0xd4 + 4, 0xffff);
@@ -582,14 +610,14 @@ IOReturn Real88WiFiMenuIf::getWCL_EXTENDED_BSS_INFO(apple80211_extended_bss_info
             } else if (id == 191 && l >= 12 && curBss->channel > 14) {               // VHT Capabilities: RX MCS map
                 store<uint16_t>(b, 0xcc + 4, vhtMapAnd(load<uint16_t>(v, 4), vhtOurMap(2)));
             } else if (id == 0x30 && !rsnLen && l + 2u <= 0x101) {                   // RSN
-                memcpy(b + 0x113, ie + p, l + 2u);
+                memcpy(b + kExtBssRsnOff, ie + p, l + 2u);
                 rsnLen = l + 2u;
             } else if (id == 0xdd && !wpa && l >= 4 && v[0] == 0x00 && v[1] == 0x50 && v[2] == 0xf2 && v[3] == 0x01 && l + 2u <= 0x101) {
                 wpa = ie + p;                                                        // WPA vendor element
                 wpaLen = l + 2u;
             }
         }
-        if (!rsnLen && wpa) { memcpy(b + 0x113, wpa, wpaLen); rsnLen = wpaLen; }
+        if (!rsnLen && wpa) { memcpy(b + kExtBssRsnOff, wpa, wpaLen); rsnLen = wpaLen; }
         store<uint16_t>(b, 4, (uint16_t)nrates);
     }
     if (extBssTraced++ < 4) real88Trace(ctl, "wcl:extended bss info rates=%u rsn=%u", nrates, rsnLen);
@@ -694,6 +722,7 @@ void Real88WiFiMenuIf::serviceJoin() {
                 bzero(lqmMsg, kLqmSize);
                 lqmMsg[0] = 1;
                 store<int32_t>(lqmMsg, 4, found ? curBss->rssi : -60);
+#ifndef REAL88_ABI_SEQUOIA
                 store<uint32_t>(lqmMsg, 0x14, lqmTick);                                // a counter that grows: +0x1c > +0x14
                 store<uint32_t>(lqmMsg, 0x1c, lqmTick + 1);
                 store<uint32_t>(lqmMsg, 0x24, rxDelivered ? rxDelivered : 1);           // frames received
@@ -702,7 +731,7 @@ void Real88WiFiMenuIf::serviceJoin() {
                 lqmMsg[0x54] = 1;
                 lqmMsg[0x1d8] = 1;
                 lqmMsg[0x1d9] = 1;
-
+#endif
                 lqmTick++;
                 postEvent(kEventLqmUpdate, lqmMsg, kLqmSize);
             }

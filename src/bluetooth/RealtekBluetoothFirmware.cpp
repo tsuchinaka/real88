@@ -188,11 +188,11 @@ bool RealtekBluetoothFirmware::start(IOService *provider)
     setProperty("Real88BTMaxAdvSets", static_cast<uint32_t>(maxAdvSets), 32);
     setProperty("Real88BTExtAdvSupported", ((leFeatures >> 12) & 1ULL) != 0ULL);
 
-    setProperty("Real88BTVersion", "1.0.0");
+    setProperty("Real88BTVersion", "1.5.0");
     setProperty("Real88BTState", "ready");
     if (auto root = IORegistryEntry::getRegistryRoot()) {
         root->setProperty("Real88BTReady", true);
-        root->setProperty("Real88BTVersion", "1.0.0");
+        root->setProperty("Real88BTVersion", "1.5.0");
         root->setProperty("Real88BTState", "ready");
         root->setProperty("Real88BTLEFeatures", leFeatures, 64);
         root->setProperty("Real88BTMaxAdvSets", static_cast<uint32_t>(maxAdvSets), 32);

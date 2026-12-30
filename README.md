@@ -1,6 +1,6 @@
 # Real88
 
-Unified macOS **Tahoe 26.7+** driver for the Realtek **RTL8822CE** combo card
+Unified macOS **Sequoia 15.8.5** and **Tahoe 26.7+** driver for the Realtek **RTL8822CE** combo card
 (PCIe Wi-Fi `10EC:C822` + USB Bluetooth `0BDA:B00C`), distributed as one
 ad-hoc signed kernel extension bundle: **`Real88.kext`**.
 
@@ -35,7 +35,7 @@ audio, and HID support. Wi-Fi/Bluetooth coexistence is enabled by default.
 
 | Item | Requirement |
 | --- | --- |
-| macOS | Tahoe **26.7+** (OpenCore `MinKernel 25.6.0`, `MaxKernel 25.99.99`) |
+| macOS | Sequoia **15.8.5** (`24H350`, Darwin 24) and Tahoe **26.7+** (`25G241`/`25G332`/`25G342`/`25G416`, Darwin 25) |
 | Architecture | x86_64 |
 | Wi-Fi | RTL8822CE, PCI `10EC:C822` |
 | Bluetooth | Realtek USB, `0BDA:B00C` |
@@ -53,11 +53,12 @@ A ready-to-use, ad-hoc signed bundle is committed at `dist/Real88.kext`.
 
 | Component | Binary | Size | SHA-256 |
 | --- | --- | ---: | --- |
-| Core | `Contents/MacOS/Real88` | 1,942,720 B | `42170e0bb9c899ecd4fe24fd0620964a74fe775b7f2522c578698e306468f93a` |
-| Wi-Fi front end | `Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu` | 175,728 B | `7367ad0c96f26fdc0bf63e63c1cfad7d2b80ac764877f2cdc948caf3cab4cae4` |
-| Bluetooth | `Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth` | 1,053,120 B | `5509df300ef38d1d2b4714b82099a663a1730e4791e34fd8984e8da0f57c5fef` |
+| Core | `Contents/MacOS/Real88` | 1,944,240 B | `3a95397507630adc1e604f4978de389cd9cc27e704c020bad2cc2c9e829d7750` |
+| Wi-Fi front end (Tahoe) | `Contents/PlugIns/Real88WiFiMenu.kext/Contents/MacOS/Real88WiFiMenu` | 176,624 B | `4bf5db2620075c61351b8386f3c494ce10e7847eec7f0369aa80e8951f26351d` |
+| Wi-Fi front end (Sequoia) | `Contents/PlugIns/Real88WiFiMenuSequoia.kext/Contents/MacOS/Real88WiFiMenuSequoia` | 175,200 B | `97e176efee22597799ae1c9fa9d4ff08087b23e998b741c9118253df08e44ff2` |
+| Bluetooth | `Contents/PlugIns/Real88Bluetooth.kext/Contents/MacOS/Real88Bluetooth` | 1,058,224 B | `39ec8fef5b51603b5d0ca6753bca157229e10c27a16ac96181bf8d0bfd000a00` |
 
-The bundle targets x86_64 and macOS Tahoe 26.7+ and is ad-hoc signed for
+The bundle targets x86_64 and macOS Sequoia 15.8.5 / Tahoe 26.7+ and is ad-hoc signed for
 OpenCore injection. It is not Developer ID signed for installation into
 `/System/Library/Extensions`.
 
@@ -65,9 +66,10 @@ OpenCore injection. It is not Developer ID signed for installation into
 
 1. Back up the EFI partition and keep an alternate boot option available.
 2. Copy `dist/Real88.kext` to `EFI/OC/Kexts/Real88.kext`.
-3. Add three `Kernel > Add` entries, in this order: the core bundle and both
-   nested plugins (`Real88WiFiMenu.kext`, `Real88Bluetooth.kext`). Keep Lilu
-   and BlueToolFixup enabled before them.
+3. Add four `Kernel > Add` entries, in this order: the core bundle and nested
+   plugins (`Real88WiFiMenuSequoia.kext` with `MinKernel 24.0.0`/`MaxKernel 24.99.99`,
+   `Real88WiFiMenu.kext` with `MinKernel 25.6.0`/`MaxKernel 25.99.99`, and
+   `Real88Bluetooth.kext`). Keep Lilu and BlueToolFixup enabled before them.
 4. Add the required NVRAM keys under `7C436110-AB2A-4BBB-A880-FE41995C9F82`
    and list them in `NVRAM > Delete` so OpenCore refreshes them each boot:
    - `bluetoothExternalDongleFailed` = Data `00`
